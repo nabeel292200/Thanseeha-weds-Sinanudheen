@@ -291,8 +291,7 @@ code {
 }
 
 #landing.is-opening .btn-open {
-  pointer-events: none;
-  opacity: .72
+  pointer-events: none
 }
 
 #landing.is-out {
@@ -589,10 +588,11 @@ code {
 }
 
 .btn-open__ml {
-  font-family: var(--f-ml);
-  font-size: clamp(10px, 2.6vw, 11.5px);
-  color: rgba(231, 201, 122, .82);
-  letter-spacing: .01em
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: clamp(11px, 2.8vw, 13px);
+  color: rgba(231, 201, 122, .8);
+  letter-spacing: .12em
 }
 
 .btn-open__glow {

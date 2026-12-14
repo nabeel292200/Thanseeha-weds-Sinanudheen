@@ -25,7 +25,7 @@ export default function Page() {
 
 
 
-<audio id="bgAudio" src="assets/audio/music-instrumental.mp3" preload="auto" loop playsInline></audio>
+<audio id="bgAudio" src="assets/audio/music.mp3" preload="auto" loop playsInline></audio>
 
 <button id="audioBtn" className="audio-disc" type="button" aria-pressed="false" aria-label="Play music" hidden><span className="audio-disc__glow" aria-hidden="true"></span><span className="audio-disc__ring" aria-hidden="true"></span><span className="audio-disc__platter" aria-hidden="true"><span className="audio-disc__grooves"></span><span className="audio-disc__hub"></span></span><span className="audio-disc__icon" aria-hidden="true"><svg className="audio-disc__play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5L8 5.5z"></path></svg><svg className="audio-disc__pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></span></button>
 
