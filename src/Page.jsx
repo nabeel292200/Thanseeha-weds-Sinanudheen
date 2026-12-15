@@ -17,7 +17,7 @@ export default function Page() {
 
 
 
-<section id="reveal" aria-hidden="true"><video id="revealVideo" muted playsInline webkit-playsinline="" preload="auto" disablePictureInPicture="" controlsList="nodownload noplaybackrate noremoteplayback"><source src="vedio.mp4" type="video/mp4" /></video><div className="reveal-fade" aria-hidden="true"></div><button id="skipBtn" className="btn-skip" type="button" hidden>Skip</button></section>
+<section id="reveal" aria-hidden="true"><video id="revealVideo" muted playsInline webkit-playsinline="" preload="auto" disablePictureInPicture="" controlsList="nodownload noplaybackrate noremoteplayback"><source src="vedio.mp4?v=60fps" type="video/mp4" /></video><div className="reveal-fade" aria-hidden="true"></div><button id="skipBtn" className="btn-skip" type="button" hidden>Skip</button></section>
 
 
 

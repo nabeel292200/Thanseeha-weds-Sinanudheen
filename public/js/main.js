@@ -166,9 +166,25 @@
     videoReady = true;
   }
 
+  /* Seconds of video buffered ahead of the playhead */
+  function bufferedAhead() {
+    try {
+      var b = video.buffered, t = video.currentTime;
+      for (var i = 0; i < b.length; i++) {
+        if (b.start(i) <= t + 0.1 && b.end(i) > t) return b.end(i) - t;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
   function isVideoReady() {
-    /* HAVE_FUTURE_DATA (3) / HAVE_ENOUGH_DATA (4) — enough to start without a stall */
-    return video && !video.error && video.readyState >= 3;
+    /* Only start when playback will not stall: the browser says it can play
+       through (4), or most of the clip is already buffered. */
+    if (!video || video.error) return false;
+    if (video.readyState >= 4) return true;
+    var d = video.duration;
+    var need = (d && isFinite(d)) ? Math.min(d * 0.6, 5) : 5;
+    return video.readyState >= 3 && bufferedAhead() >= need;
   }
 
   function beginVideoPreload() {
@@ -185,15 +201,14 @@
     try { video.load(); } catch (e) {}
 
     var onReady = function () {
+      if (!isVideoReady()) return;
       markVideoReady();
-      video.removeEventListener('canplay', onReady);
       video.removeEventListener('canplaythrough', onReady);
-      video.removeEventListener('loadeddata', onReady);
+      video.removeEventListener('progress', onReady);
     };
 
-    video.addEventListener('canplay', onReady);
     video.addEventListener('canplaythrough', onReady);
-    video.addEventListener('loadeddata', onReady);
+    video.addEventListener('progress', onReady);
 
     if (isVideoReady()) markVideoReady();
   }
@@ -350,6 +365,9 @@
     revealBox.classList.remove('is-armed', 'is-on');
     revealBox.classList.add('is-out', 'is-live');
 
+    /* Bring the golden dust back once the video is fading away */
+    if (window.KeralaParticles && window.KeralaParticles.resume) window.KeralaParticles.resume();
+
     setTimeout(function () {
       revealBox.classList.add('is-gone');
       revealBox.setAttribute('aria-hidden', 'true');
@@ -368,13 +386,8 @@
     clearTimeout(safety);
     clearTimeout(readyWait);
 
-    /* Freeze the last frame so the visitor never sees black while Hero decodes */
-    try {
-      video.pause();
-      if (video.duration && isFinite(video.duration)) {
-        video.currentTime = Math.max(0, video.duration - 0.05);
-      }
-    } catch (e) {}
+    /* Hold the current frame (no seek — seeking forces a re-decode and flashes) */
+    try { video.pause(); } catch (e) {}
 
     ensureHeroReady().then(function () {
       revealHeroAndSite();
@@ -384,6 +397,9 @@
   function startPlaybackUnderCover() {
     if (finished) return;
 
+    /* Free the main thread + GPU for the video: no particle drawing over it */
+    if (window.KeralaParticles && window.KeralaParticles.pause) window.KeralaParticles.pause();
+
     /* Decode Hero in parallel while the visitor watches the video */
     ensureHeroReady();
 
@@ -392,7 +408,8 @@
     revealBox.classList.add('is-armed');
     revealBox.removeAttribute('aria-hidden');
 
-    try { video.currentTime = 0; } catch (e) {}
+    /* Seek only if needed — a needless seek re-decodes and can stutter the start */
+    try { if (video.currentTime > 0) video.currentTime = 0; } catch (e) {}
 
     var coverLifted = false;
     function liftCover() {
@@ -413,9 +430,22 @@
       });
     }
 
+    /* Lift the cover only once a real frame has been painted, so the
+       visitor never sees a black or half-decoded first frame. */
+    var framePending = false;
+    function liftWhenFramePainted() {
+      if (coverLifted || finished || framePending) return;
+      framePending = true;
+      if (video.requestVideoFrameCallback) {
+        video.requestVideoFrameCallback(function () { liftCover(); });
+      } else {
+        liftCover();
+      }
+    }
+
     function onPlaying() {
       video.removeEventListener('playing', onPlaying);
-      liftCover();
+      liftWhenFramePainted();
       ensureHeroReady();
     }
     video.addEventListener('playing', onPlaying);
@@ -423,14 +453,14 @@
     var attempt = video.play();
     if (attempt && attempt.then) {
       attempt.then(function () {
-        if (!video.paused) liftCover();
+        if (!video.paused) liftWhenFramePainted();
       }).catch(function () {
         video.muted = true;
         video.setAttribute('muted', '');
         var retry = video.play();
         if (retry && retry.then) {
           retry.then(function () {
-            if (!video.paused) liftCover();
+            if (!video.paused) liftWhenFramePainted();
           }).catch(function () {
             video.removeEventListener('playing', onPlaying);
             finishReveal();
@@ -441,12 +471,13 @@
         }
       });
     } else if (!video.paused) {
-      liftCover();
+      liftWhenFramePainted();
     }
 
+    /* Last-resort fallback only (was 900ms, which lifted before playback began) */
     setTimeout(function () {
       if (!coverLifted && !finished) liftCover();
-    }, 900);
+    }, 3000);
 
     setTimeout(function () { if (!finished && skipBtn) skipBtn.hidden = false; }, 5000);
 
@@ -465,19 +496,21 @@
     function settle() {
       if (settled) return;
       settled = true;
-      video.removeEventListener('canplay', settle);
-      video.removeEventListener('canplaythrough', settle);
-      video.removeEventListener('loadeddata', settle);
+      video.removeEventListener('canplaythrough', check);
+      video.removeEventListener('progress', check);
       clearTimeout(readyWait);
       done();
     }
+    function check() { if (isVideoReady()) settle(); }
 
-    video.addEventListener('canplay', settle);
-    video.addEventListener('canplaythrough', settle);
-    video.addEventListener('loadeddata', settle);
+    video.addEventListener('canplaythrough', check);
+    video.addEventListener('progress', check);
 
-    /* Keep nudging the buffer while the cover stays up */
-    try { video.load(); } catch (e) {}
+    /* Do NOT call video.load() here: it aborts and restarts the download
+       that is already in progress, which caused the stall on tap. */
+    if (video.networkState === 3 /* NETWORK_NO_SOURCE */) {
+      try { video.load(); } catch (e) {}
+    }
 
     readyWait = setTimeout(settle, READY_TIMEOUT_MS);
   }

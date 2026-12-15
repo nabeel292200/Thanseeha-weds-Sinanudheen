@@ -357,8 +357,9 @@
   }
 
   /* ---------- controls ---------- */
+  var held = false; /* paused while the intro video plays */
   function start() {
-    if (running || reduceMotion.matches || !sprites.length) return;
+    if (held || running || reduceMotion.matches || !sprites.length) return;
     running = true; lastT = 0;
     rafId = requestAnimationFrame(step);
   }
@@ -417,6 +418,19 @@
       targets.length = 0;
       document.body.classList.remove('finale-particles', 'finale-glow-on');
       build();
+    },
+    /* Stop drawing + hide, so the intro video has the GPU/CPU to itself
+       and no dust is painted over it. */
+    pause: function () {
+      held = true;
+      stop();
+      canvas.classList.add('is-held');
+    },
+    resume: function () {
+      if (!held) return;
+      held = false;
+      canvas.classList.remove('is-held');
+      start();
     },
     isReduced: function () { return reduceMotion.matches; }
   };
