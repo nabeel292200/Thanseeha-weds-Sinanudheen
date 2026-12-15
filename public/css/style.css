@@ -267,6 +267,13 @@ code {
   opacity: 1
 }
 
+/* hidden + idle while the intro video plays (never drawn over the video) */
+#particles.is-held {
+  opacity: 0;
+  visibility: hidden;
+  transition: none
+}
+
 /* ============================================================
    5 · LANDING COVER  ·  image fills the screen; content fits it
    ============================================================ */
@@ -762,6 +769,9 @@ code {
   object-fit: cover;
   object-position: center center;
   background: #0B0703;
+  /* own GPU layer: smooth compositing during the cover fade */
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .reveal-fade {
